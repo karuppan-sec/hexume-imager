@@ -1,6 +1,6 @@
 // Machine-readable acquisition record (<name>.case.json) written beside the
 // image. Holds every case field - including ones the E01 header has no slot
-// for - plus hashes, errors and tool versions. The Processor reads this file.
+// for - plus hashes, errors and tool versions. Hexume reads this file (see FORMATS.md).
 #pragma once
 
 #include "Types.h"
