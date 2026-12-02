@@ -14,6 +14,7 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QListWidget>
 #include <QMessageBox>
@@ -138,7 +139,13 @@ QWidget *MainWindow::buildSidebar()
     name->setObjectName(QStringLiteral("appName"));
     m_modeLabel = new QLabel(tr("Forensic acquisition"));
     m_modeLabel->setObjectName(QStringLiteral("appCaption"));
-    l->addWidget(name);
+    auto *logo = new QLabel;
+    logo->setPixmap(appIcon().pixmap(QSize(32, 32), devicePixelRatioF()));
+    auto *title = new QHBoxLayout;
+    title->setSpacing(9);
+    title->addWidget(logo);
+    title->addWidget(name, 1);
+    l->addLayout(title);
     l->addWidget(m_modeLabel);
     l->addSpacing(16);
 

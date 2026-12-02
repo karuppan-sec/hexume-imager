@@ -28,6 +28,7 @@ int main(int argc, char *argv[])
     carryOverSettings();
     qRegisterMetaType<dfir::AcquisitionResult>("dfir::AcquisitionResult");
     dfir::applyTheme(app);
+    QApplication::setWindowIcon(dfir::appIcon());
 
     dfir::MainWindow w;
     w.show();

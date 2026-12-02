@@ -4,8 +4,10 @@
 #include <QColor>
 #include <QFile>
 #include <QFontDatabase>
+#include <QIcon>
 #include <QPalette>
 #include <QSettings>
+#include <QSize>
 #include <QStyleFactory>
 
 namespace dfir {
@@ -89,6 +91,14 @@ void applyTheme(QApplication &app)
     QFile qss(dark ? QStringLiteral(":/style/dark.qss") : QStringLiteral(":/style/light.qss"));
     if (qss.open(QIODevice::ReadOnly))
         app.setStyleSheet(QString::fromUtf8(qss.readAll()));
+}
+
+QIcon appIcon()
+{
+    QIcon icon;
+    for (int s : {16, 20, 24, 32, 40, 48, 64, 128, 256})
+        icon.addFile(QStringLiteral(":/icon/imager-%1.png").arg(s), QSize(s, s));
+    return icon;
 }
 
 } // namespace dfir

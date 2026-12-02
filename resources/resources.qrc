@@ -6,4 +6,15 @@
     <file alias="arrow-down.png">arrow-down.png</file>
     <file alias="arrow-up.png">arrow-up.png</file>
 </qresource>
+<qresource prefix="/icon">
+    <file alias="imager-16.png">imager-16.png</file>
+    <file alias="imager-20.png">imager-20.png</file>
+    <file alias="imager-24.png">imager-24.png</file>
+    <file alias="imager-32.png">imager-32.png</file>
+    <file alias="imager-40.png">imager-40.png</file>
+    <file alias="imager-48.png">imager-48.png</file>
+    <file alias="imager-64.png">imager-64.png</file>
+    <file alias="imager-128.png">imager-128.png</file>
+    <file alias="imager-256.png">imager-256.png</file>
+</qresource>
 </RCC>

@@ -2,6 +2,7 @@
 
 class QApplication;
 class QColor;
+class QIcon;
 class QString;
 
 namespace dfir {
@@ -13,5 +14,8 @@ void applyTheme(QApplication &app);
 
 // A few colours code paints itself (step list, sector map) - theme aware.
 QColor themeColor(const QString &role);   // "text" "secondary" "tertiary" "accent" "success" "selection"
+
+// The Hexume Imager logo; each size is its own drawing (branding/make_branding.py in Hexume).
+QIcon appIcon();
 
 } // namespace dfir

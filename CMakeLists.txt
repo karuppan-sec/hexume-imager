@@ -116,6 +116,7 @@ dfir_add_core(dfir_imager_core)
 
 if(WIN32)
     set(WIN_RES resources/imager.rc)
+    set_property(SOURCE resources/imager.rc APPEND PROPERTY OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/resources/imager.ico)
 endif()
 qt_add_executable(hexume-imager WIN32 src/main.cpp ${GUI_SOURCES} ${WIN_RES})
 target_link_libraries(hexume-imager PRIVATE dfir_imager_core Qt6::Widgets)
