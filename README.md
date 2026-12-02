@@ -179,3 +179,12 @@ Not yet tested: a physically failing disk (only simulated faults so far), cancel
 - Command-line mode for scripted acquisitions
 - Skip-ahead for large bad areas (ddrescue-style)
 - Signed installers (MSI / AppImage)
+
+## License and warranty
+
+Copyright (C) 2026 karuppan-sec. Hexume Imager is free software under the GNU General Public License, version 3
+(GPL-3.0-only); see [LICENSE](LICENSE). Bundled components keep their own licenses: [THIRD-PARTY-NOTICES.txt](resources/THIRD-PARTY-NOTICES.txt).
+
+**Hexume Imager comes with ABSOLUTELY NO WARRANTY**, to the extent permitted by law. It is provided "as is"; you use
+it at your own risk. Check its results independently before you rely on them. See sections 15 and 16 of the
+[LICENSE](LICENSE).

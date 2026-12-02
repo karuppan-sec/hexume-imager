@@ -1,5 +1,15 @@
-Hexume Imager - third-party components
-====================================
+Hexume Imager
+=============
+
+Copyright (C) 2026 karuppan-sec. Free software under the GNU GPL version 3,
+see LICENSE.txt. Source code: https://github.com/karuppan-sec/hexume-imager
+
+Hexume Imager comes with ABSOLUTELY NO WARRANTY, to the extent permitted by
+law. It is provided "as is"; you use it at your own risk. Check its results
+independently before you rely on them.
+
+Third-party components
+----------------------
 
 This folder contains the following components next to hexume-imager.exe. Each
 remains under its own license; source code is available from each project.
@@ -29,4 +39,6 @@ Brotli, double-conversion,    MIT / BSD-3-Clause      (via MSYS2 UCRT64 packages
 The LGPL libraries are linked dynamically (separate DLLs) and can be replaced
 with compatible builds. The DLLs come unmodified from the MSYS2 UCRT64
 repositories (https://packages.msys2.org); libewf and libfsntfs are built from
-the pinned libyal release tarballs by imager/scripts/build-libyal.sh.
+the pinned libyal release tarballs by scripts/build-libyal.sh, MODIFIED by one
+patch to the bundled libcfile (scripts/patches/libcfile-device-sector-size.inc:
+sector size of raw devices on Windows). Their debug data is stripped.

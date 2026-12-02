@@ -34,6 +34,7 @@ mkdir -p "${DIST}"
 find "${DIST:?}" -mindepth 1 -delete
 cp "${ROOT}/build/windows/hexume-imager.exe" "${DIST}/"
 cp "${ROOT}/resources/THIRD-PARTY-NOTICES.txt" "${DIST}/"
+cp "${ROOT}/LICENSE" "${DIST}/LICENSE.txt"
 
 # Qt plugins + libraries
 DEPLOY="$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt || true)"
@@ -61,5 +62,8 @@ while [ "${changed}" = 1 ]; do
     done
   done
 done
+
+# The libyal builds carry debug data with the paths of the build machine.
+strip --strip-unneeded "${DIST}"/libewf-*.dll "${DIST}"/libfsntfs-*.dll
 
 echo ">> Done: ${DIST}/hexume-imager.exe"
