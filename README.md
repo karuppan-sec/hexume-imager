@@ -1,4 +1,7 @@
-# Hexume Imager
+<h1><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/imager-wordmark-dark.svg">
+  <img src="branding/imager-wordmark.svg" alt="Hexume Imager" height="80">
+</picture></h1>
 
 Forensic acquisition for Windows (and Linux builds): **full disk** imaging to E01 / raw, **targeted logical**
 collection of chosen files and folders, and **Windows forensic artifacts** only. Case details, primary-copy HDD
