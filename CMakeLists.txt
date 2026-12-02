@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(HexumeImager VERSION 0.3.0 LANGUAGES CXX)
+project(HexumeImager VERSION 0.3.1 LANGUAGES CXX)
 set(DFIR_APP_NAME "Hexume Imager")
 
 set(CMAKE_CXX_STANDARD 17)
