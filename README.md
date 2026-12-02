@@ -8,8 +8,7 @@ collection of chosen files and folders, and **Windows forensic artifacts** only.
 serial, hashing, verification, live sector map and reports. C++17 + Qt 6 + libewf / libfsntfs.
 
 Version 0.3.1 (formerly *DFIR Imager*; its settings carry over on the first start). Releases (Windows x64,
-pre-release): [GitHub Releases](https://github.com/karuppan-sec/hexume-imager/releases). Earlier releases
-(DFIR Imager 0.2.x) are on the [Hexume releases page](https://github.com/karuppan-sec/hexume/releases).
+pre-release): [GitHub Releases](https://github.com/karuppan-sec/hexume-imager/releases).
 
 Its images and collections are processed by [Hexume](https://github.com/karuppan-sec/hexume). The files the two share
 (`.case.json`, the collection manifest, E01 header fields) are described in [FORMATS.md](FORMATS.md).
