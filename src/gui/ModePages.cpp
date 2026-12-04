@@ -48,7 +48,7 @@ QPushButton *modeCard(const QString &glyph, const QString &fallback, const QStri
     card->setMinimumSize(260, 230);
     card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *lay = new QVBoxLayout(card);
-    lay->setContentsMargins(22, 22, 22, 20);
+    lay->setContentsMargins(18, 22, 18, 20);
     lay->setSpacing(8);
     auto *icon = new QLabel;
     icon->setObjectName(QStringLiteral("modeIcon"));
@@ -62,9 +62,11 @@ QPushButton *modeCard(const QString &glyph, const QString &fallback, const QStri
     }
     auto *t = new QLabel(title);
     t->setObjectName(QStringLiteral("modeTitle"));
+    t->setWordWrap(true);      // never cut off in a narrow window
     auto *d = new QLabel(text);
     d->setObjectName(QStringLiteral("modeText"));
     d->setWordWrap(true);
+    d->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     auto *o = new QLabel(output);
     o->setObjectName(QStringLiteral("hint"));
     o->setWordWrap(true);
@@ -111,7 +113,7 @@ QStringList rootsOf(const AcquisitionSettings &s)
 StartPage::StartPage(WizardContext *ctx, QWidget *parent) : WizardPage(ctx, parent)
 {
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(40, 0, 40, 0);
+    outer->setContentsMargins(12, 0, 12, 0);
     outer->addStretch(2);
     auto *title = new QLabel(QStringLiteral(DFIR_APP_NAME));
     title->setObjectName(QStringLiteral("heroTitle"));
