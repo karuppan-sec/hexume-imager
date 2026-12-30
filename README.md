@@ -5,7 +5,8 @@
 
 Forensic acquisition for Windows (and Linux builds): **full disk** imaging to E01 / raw, **targeted logical**
 collection of chosen files and folders, and **Windows forensic artifacts** only. Case details, primary-copy HDD
-serial, hashing, verification, live sector map and reports. C++17 + Qt 6 + libewf / libfsntfs.
+serial, hashing (MD5, SHA-1, SHA-256, BLAKE3), verification, live sector map and reports. C++17 + Qt 6 + libewf /
+libfsntfs.
 
 Version 0.3.1 (formerly *DFIR Imager*; its settings carry over on the first start). Releases (Windows x64,
 pre-release): [GitHub Releases](https://github.com/karuppan-sec/hexume-imager/releases).
@@ -29,7 +30,7 @@ back, live. The start screen offers three modes:
   The archive keeps the original hierarchy; artifact collections are laid out as `C/Windows/...`,
   `C/Users/<name>/...`.
 - **Manifest**: `Hexume-Collection-Manifest.csv` (`DFIR-Collection-Manifest.csv` before the rename) inside the
-  ZIP and next to it: per file status, method, source and archive path, size, MD5, SHA-1, SHA-256, CRC-32, the four
+  ZIP and next to it: per file status, method, source and archive path, size, the chosen hashes, CRC-32, the four
   NTFS timestamps (UTC), attributes, and why a file was skipped.
 - **Locked files** (registry hives, event logs, `$MFT`, `$LogFile`, `$UsnJrnl:$J`): read from the raw NTFS volume
   with [libfsntfs](https://github.com/libyal/libfsntfs) when the Imager runs as administrator and the source is a
@@ -39,8 +40,9 @@ back, live. The start screen offers three modes:
   UsrClass.dat, transaction logs), Amcache, Prefetch, RecentFileCache, SRUM, scheduled tasks, event logs, SUM,
   LNK files, jump lists, Windows Timeline, PowerShell history, Recycle Bin `$I` files, browser profiles.
   Symbolic links and junctions are never followed; Public / Default profiles are skipped.
-- **Verification**: re-reads the finished container, checks every entry's CRC-32 and SHA-256 against the
-  manifest, and hashes the whole container (MD5, SHA-1, SHA-256, in the case record and report).
+- **Verification**: re-reads the finished container, checks every entry's CRC-32 and its strongest chosen hash
+  (SHA-256 by default) against the manifest, and hashes the whole container (every chosen hash, in the case record
+  and report).
 - Same case record (`.case.json`), log and HTML/PDF report as disk images; Hexume opens the ZIP directly.
 
 ## Full disk imaging: features
@@ -57,7 +59,9 @@ back, live. The start screen offers three modes:
     Re-enable it only after a newer libewf passes `engine_test ... ex01`.
 - **Case details**: case number, evidence number, investigator, entity / person, description, case notes, and
   **primary-copy HDD serial + model** (auto-detected from the destination drive, editable).
-- **Hashing**: MD5 + SHA-1 (stored inside the E01) and optional SHA-256, computed in parallel with writing.
+- **Hashing**: the Destination step asks which hashes to compute: any of MD5, SHA-1, SHA-256 (these three are
+  preselected) and BLAKE3, at least one. They are computed in a single pass, in parallel with writing, and recorded
+  in the case record, log and report. An E01 itself only has room for MD5 and SHA-1.
 - **Bad sectors**: failed blocks are re-read sector by sector with retries; unreadable sectors are zero-filled,
   logged, written to the E01 error table and listed in the report.
 - **Sector map** (replaces the progress bar): a live grid of the whole source. Grey = not read,
@@ -66,7 +70,7 @@ back, live. The start screen offers three modes:
   Complete page, embedded in the HTML/PDF report, saved as `<name>.sectormap.png`, and exported as a
   **GNU ddrescue mapfile** (`<name>.mapfile`) that opens in ddrescueview, UFS Explorer and other
   ddrescue-compatible tools.
-- **Verification**: re-reads the finished image and compares MD5/SHA-1/SHA-256, the hashes stored in the E01,
+- **Verification**: re-reads the finished image and compares every chosen hash, the hashes stored in the E01,
   and the E01 chunk checksums.
 - **Safety checks**: refuses to write onto the source disk, warns about free space, never overwrites existing files.
 - **Outputs** next to the image:
@@ -92,8 +96,8 @@ The E01 header has fixed fields only. Mapping:
 
 ### Windows (MSYS2 / UCRT64)
 
-Requires [MSYS2](https://www.msys2.org/) at `C:\msys64`. The script installs the toolchain and Qt 6 from the MSYS2
-repositories, builds libewf from the pinned libyal release, builds the app and collects all DLLs into
+Requires [MSYS2](https://www.msys2.org/) at `C:\msys64`. The script installs the toolchain, Qt 6 and BLAKE3 from the
+MSYS2 repositories, builds libewf from the pinned libyal release, builds the app and collects all DLLs into
 `dist\windows`.
 
 ```powershell
@@ -123,8 +127,9 @@ sudo -E build/linux/hexume-imager
 
 Configure with `-DDFIR_BUILD_TESTS=ON` to build:
 
-- `engine_test <source> <outdir> <e01|e01v7|ex01|raw|rawsplit> [segmentMiB]`: headless acquisition plus
-  verification of a file source. Exits 0 only if the image verifies.
+- `hash_test` (also run by `ctest`): the hashing code against published test vectors, every choice of algorithms.
+- `engine_test <source> <outdir> <e01|e01v7|ex01|raw|rawsplit> [segmentMiB] [blockKiB] [md5,sha1,sha256,blake3]`:
+  headless acquisition plus verification of a file source. Exits 0 only if the image verifies.
 - `gui_snapshot <outdir>`: renders every wizard page to PNG without showing a window, then flips the light /
   dark switch and renders again in dark and back in light.
 - `gui_snapshot <outdir> live <source>`: runs a real acquisition through the GUI (off-screen) and captures

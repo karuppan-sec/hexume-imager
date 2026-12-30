@@ -1,11 +1,12 @@
 // Headless end-to-end test of the acquisition engine.
-//   engine_test <source-file> <output-dir> <format> [segmentMiB] [blockKiB]
+//   engine_test <source-file> <output-dir> <format> [segmentMiB] [blockKiB] [md5,sha1,sha256,blake3]
 // In test builds, faults can be injected with DFIR_TEST_BAD / DFIR_TEST_FLAKY /
 // DFIR_TEST_SLOW_LBA / DFIR_TEST_DELAY_MS (see SourceDevice.cpp).
 //   format: e01 | e01v7 | ex01 | raw | rawsplit
 // Prints the result and exits 0 only if acquisition + verification passed.
 #include "core/AcquisitionEngine.h"
 #include "core/DeviceEnumerator.h"
+#include "hash_args.h"
 
 #include <QGuiApplication>
 #include <QTextStream>
@@ -35,7 +36,8 @@ int main(int argc, char *argv[])
     s.segmentSizeBytes = quint64(argc > 4 ? QString::fromLocal8Bit(argv[4]).toULongLong() : 2048) * 1024 * 1024;
     if (argc > 5)
         s.blockSize = quint32(QString::fromLocal8Bit(argv[5]).toUInt() * 1024u);
-    s.sha256 = true;
+    if (argc > 6)
+        s.hashes = hashesFromArg(argv[6]);
     s.verify = true;
     s.caseInfo.caseNumber = QStringLiteral("CASE-TEST-001");
     s.caseInfo.evidenceNumber = QStringLiteral("EV-01");
@@ -53,8 +55,8 @@ int main(int argc, char *argv[])
 
     out << "success=" << r.success << " cancelled=" << r.cancelled << " error=" << r.errorMessage << "\n";
     out << "bytes=" << r.bytesAcquired << "\n";
-    out << "acq md5=" << r.acquisitionHashes.md5 << " sha1=" << r.acquisitionHashes.sha1 << "\n";
-    out << "acq sha256=" << r.acquisitionHashes.sha256 << "\n";
+    for (const HashSet::Entry &e : r.acquisitionHashes.entries())
+        out << "acq " << e.key << "=" << e.value << "\n";
     out << "verify performed=" << r.verifyPerformed << " passed=" << r.verifyPassed << " msg=" << r.verifyMessage << "\n";
     out << "bad sectors=" << r.badSectorCount() << " ranges=" << r.readErrors.size() << " slow blocks=" << r.slowBlocks << "\n";
     for (const auto &e : r.readErrors)

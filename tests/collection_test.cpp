@@ -1,8 +1,10 @@
 // Headless test of logical / artifact collection.
 //   collection_test logical   <outdir> <name> <path> [path ...]
 //   collection_test artifacts <outdir> <name> <volume-root> <target,target,...> [raw|noraw]
+// Hashes: DFIR_TEST_HASHES=md5,sha1,sha256,blake3 (default: the wizard's defaults)
 // Exits 0 only if the collection completed and verified.
 #include "core/CollectionEngine.h"
+#include "hash_args.h"
 
 #include <QGuiApplication>
 #include <QTextStream>
@@ -31,6 +33,8 @@ int main(int argc, char *argv[])
         s.artifactTargets = QString::fromLocal8Bit(argc > 5 ? argv[5] : "").split(QLatin1Char(','), Qt::SkipEmptyParts);
         s.rawNtfs = !(argc > 6 && QString::fromLocal8Bit(argv[6]) == QLatin1String("noraw"));
     }
+    if (qEnvironmentVariableIsSet("DFIR_TEST_HASHES"))
+        s.hashes = hashesFromArg(qgetenv("DFIR_TEST_HASHES").constData());
     s.verify = true;
     s.caseInfo.caseNumber = QStringLiteral("CASE-COLL-001");
     s.caseInfo.evidenceNumber = QStringLiteral("EV-C1");
@@ -47,7 +51,8 @@ int main(int argc, char *argv[])
         << " bytes=" << r.bytesAcquired << "\n";
     for (const QString &f : r.failedItems)
         out << "  skipped: " << f << "\n";
-    out << "container md5=" << r.acquisitionHashes.md5 << " sha256=" << r.acquisitionHashes.sha256 << "\n";
+    for (const HashSet::Entry &e : r.acquisitionHashes.entries())
+        out << "container " << e.key << "=" << e.value << "\n";
     out << "verify performed=" << r.verifyPerformed << " passed=" << r.verifyPassed << " msg=" << r.verifyMessage << "\n";
     out << "container=" << r.containerPath << "\nmanifest=" << r.manifestPath << "\nrecord=" << r.sidecarPath << "\n";
     return (r.success && r.verifyPassed) ? 0 : 1;

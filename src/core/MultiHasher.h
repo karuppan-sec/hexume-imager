@@ -1,4 +1,4 @@
-// MD5 + SHA-1 (+ optional SHA-256) computed in parallel over the same stream.
+// The chosen hashes (MD5, SHA-1, SHA-256, BLAKE3) computed in parallel over the same stream.
 #pragma once
 
 #include "Types.h"
@@ -12,7 +12,7 @@ namespace dfir {
 
 class MultiHasher {
 public:
-    explicit MultiHasher(bool sha256);
+    explicit MultiHasher(const HashAlgorithms &algorithms);
 
     // Hashes the block with each algorithm on its own pooled thread and
     // returns once all have consumed it.
@@ -23,7 +23,8 @@ public:
     template <typename F>
     auto addDataWhile(const char *data, qint64 length, F &&alongside) -> decltype(alongside());
 
-    HashSet result() const;
+    HashSet result() const;                   // hashes that were not chosen stay empty
+    static QString blake3Version();           // version of the BLAKE3 library in use
     static QByteArray fromHex(const QString &hex) { return QByteArray::fromHex(hex.toLatin1()); }
 
 private:
@@ -33,6 +34,8 @@ private:
     std::unique_ptr<QCryptographicHash> m_md5;
     std::unique_ptr<QCryptographicHash> m_sha1;
     std::unique_ptr<QCryptographicHash> m_sha256;
+    struct Blake3;                            // Qt has no BLAKE3: the official C library
+    std::shared_ptr<Blake3> m_blake3;
     struct Pending;
     std::shared_ptr<Pending> m_pending;
 };

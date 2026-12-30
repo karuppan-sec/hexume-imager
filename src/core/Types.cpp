@@ -21,6 +21,68 @@ QString DeviceInfo::summary() const
     return s;
 }
 
+QString HashAlgorithms::names() const
+{
+    QStringList n;
+    if (md5)
+        n << QStringLiteral("MD5");
+    if (sha1)
+        n << QStringLiteral("SHA-1");
+    if (sha256)
+        n << QStringLiteral("SHA-256");
+    if (blake3)
+        n << QStringLiteral("BLAKE3");
+    return n.join(QStringLiteral(", "));
+}
+
+HashAlgorithms HashAlgorithms::strongest() const
+{
+    HashAlgorithms one;
+    one.sha256 = sha256;
+    one.blake3 = !sha256 && blake3;
+    one.sha1 = !sha256 && !blake3 && sha1;
+    one.md5 = !sha256 && !blake3 && !sha1 && md5;
+    return one;
+}
+
+QVector<HashSet::Entry> HashSet::entries() const
+{
+    QVector<Entry> out;
+    const Entry all[] = {{QStringLiteral("md5"), QStringLiteral("MD5"), md5},
+                         {QStringLiteral("sha1"), QStringLiteral("SHA-1"), sha1},
+                         {QStringLiteral("sha256"), QStringLiteral("SHA-256"), sha256},
+                         {QStringLiteral("blake3"), QStringLiteral("BLAKE3"), blake3}};
+    for (const Entry &e : all)
+        if (!e.value.isEmpty())
+            out.push_back(e);
+    return out;
+}
+
+QString HashSet::value(const QString &key) const
+{
+    for (const Entry &e : entries())
+        if (e.key == key)
+            return e.value;
+    return {};
+}
+
+QString HashSet::logText() const
+{
+    QStringList parts;
+    for (const Entry &e : entries())
+        parts << e.key.toUpper() + QLatin1Char(' ') + e.value;
+    return parts.join(QStringLiteral("  "));
+}
+
+QStringList HashSet::differingFrom(const HashSet &other) const
+{
+    QStringList out;
+    for (const Entry &e : entries())
+        if (other.value(e.key) != e.value)
+            out << e.label;
+    return out;
+}
+
 quint64 AcquisitionResult::badSectorCount() const
 {
     quint64 n = 0;

@@ -281,7 +281,6 @@ FinishPage::FinishPage(WizardContext *ctx, QWidget *parent) : WizardPage(ctx, pa
     m_hashes->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     m_hashes->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     m_hashes->verticalHeader()->setDefaultSectionSize(34);
-    m_hashes->setFixedHeight(46 + 3 * 34);   // header + MD5/SHA-1/SHA-256, never squeezed
     hl->addWidget(m_hashes);
     hb->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);   // never stretched
     lay->addWidget(hb);
@@ -323,10 +322,9 @@ FinishPage::FinishPage(WizardContext *ctx, QWidget *parent) : WizardPage(ctx, pa
         QDesktopServices::openUrl(QUrl::fromLocalFile(m_ctx->result.reportHtmlPath));
     });
     connect(copy, &QPushButton::clicked, this, [this] {
-        const HashSet &h = m_ctx->result.acquisitionHashes;
-        QString t = QStringLiteral("MD5     %1\nSHA-1   %2\n").arg(h.md5, h.sha1);
-        if (!h.sha256.isEmpty())
-            t += QStringLiteral("SHA-256 %1\n").arg(h.sha256);
+        QString t;
+        for (const HashSet::Entry &e : m_ctx->result.acquisitionHashes.entries())
+            t += QStringLiteral("%1 %2\n").arg(e.label, -7).arg(e.value);
         QApplication::clipboard()->setText(t);
     });
     connect(again, &QPushButton::clicked, this, &FinishPage::newAcquisition);
@@ -378,12 +376,13 @@ void FinishPage::enterPage()
     m_banner->style()->polish(m_banner);
 
     struct Row { QString alg, acq, ver; };
-    QVector<Row> rows = {{QStringLiteral("MD5"), r.acquisitionHashes.md5, r.verifyHashes.md5},
-                         {QStringLiteral("SHA-1"), r.acquisitionHashes.sha1, r.verifyHashes.sha1}};
-    if (!r.acquisitionHashes.sha256.isEmpty())
-        rows.push_back({QStringLiteral("SHA-256"), r.acquisitionHashes.sha256, r.verifyHashes.sha256});
-    m_hashes->setRowCount(r.success ? rows.size() : 0);
-    for (int i = 0; r.success && i < rows.size(); ++i) {
+    QVector<Row> rows;
+    if (r.success)
+        for (const HashSet::Entry &e : r.acquisitionHashes.entries())
+            rows.push_back({e.label, e.value, r.verifyHashes.value(e.key)});
+    m_hashes->setRowCount(rows.size());
+    m_hashes->setFixedHeight(46 + qMax(1, int(rows.size())) * 34);   // header + one row per hash, never squeezed
+    for (int i = 0; i < rows.size(); ++i) {
         const Row &row = rows[i];
         QString res = tr("not verified");
         QColor color = themeColor(QStringLiteral("secondary"));

@@ -2,6 +2,7 @@
 
 #include "DeviceEnumerator.h"
 #include "ImageWriter.h"
+#include "MultiHasher.h"
 #include "Version.h"
 
 #include <QCryptographicHash>
@@ -21,11 +22,9 @@ QString iso(const QDateTime &t) { return t.isValid() ? t.toUTC().toString(Qt::IS
 
 QJsonObject hashes(const HashSet &h)
 {
-    QJsonObject o;
-    o[QStringLiteral("md5")] = h.md5;
-    o[QStringLiteral("sha1")] = h.sha1;
-    if (!h.sha256.isEmpty())
-        o[QStringLiteral("sha256")] = h.sha256;
+    QJsonObject o;                                  // only the hashes that were computed
+    for (const HashSet::Entry &e : h.entries())
+        o[e.key] = e.value;
     return o;
 }
 
@@ -49,6 +48,7 @@ QJsonObject CaseRecord::toolInfo()
     t[QStringLiteral("name")] = QStringLiteral(DFIR_APP_NAME);
     t[QStringLiteral("version")] = QStringLiteral(DFIR_VERSION_STRING);
     t[QStringLiteral("libewf")] = ewfAvailable() ? ewfVersion() : QStringLiteral("not available");
+    t[QStringLiteral("blake3")] = MultiHasher::blake3Version();
     t[QStringLiteral("qt")] = QString::fromLatin1(qVersion());
     t[QStringLiteral("os")] = QSysInfo::prettyProductName();
     t[QStringLiteral("kernel")] = QSysInfo::kernelType() + QLatin1Char(' ') + QSysInfo::kernelVersion();

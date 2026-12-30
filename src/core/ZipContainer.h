@@ -31,7 +31,7 @@ quint32 crc32Update(quint32 crc, const char *data, qint64 len);
 
 class ZipWriter {
 public:
-    explicit ZipWriter(bool sha256 = true);
+    explicit ZipWriter(const HashAlgorithms &hashes = {});
     ~ZipWriter();
 
     bool open(const QString &path, QString *error);

@@ -195,10 +195,10 @@ QString ReportGenerator::html(const AcquisitionSettings &s, const AcquisitionRes
         hashRows += QStringLiteral("<tr><td>%1</td><td class='mono'>%2</td><td class='mono'>%3</td><td>%4</td></tr>")
                         .arg(alg, esc(acq), r.verifyPerformed ? esc(ver) : QStringLiteral("&mdash;"), match);
     };
-    hashRow(QStringLiteral("MD5"), r.acquisitionHashes.md5, r.verifyHashes.md5);
-    hashRow(QStringLiteral("SHA-1"), r.acquisitionHashes.sha1, r.verifyHashes.sha1);
-    if (!r.acquisitionHashes.sha256.isEmpty())
-        hashRow(QStringLiteral("SHA-256"), r.acquisitionHashes.sha256, r.verifyHashes.sha256);
+    for (const HashSet::Entry &e : r.acquisitionHashes.entries())
+        hashRow(e.label, e.value, r.verifyHashes.value(e.key));
+    if (hashRows.isEmpty())
+        hashRows = QStringLiteral("<tr><td colspan='4'>Not recorded: the acquisition did not finish.</td></tr>");
     h += QStringLiteral("<h2>%1</h2><table class='grid'>").arg(collection ? QStringLiteral("Container hashes") : QStringLiteral("Hashes"))
        + QStringLiteral("<tr><th>Algorithm</th><th>Acquisition</th><th>Verification</th><th>Result</th></tr>%1</table>")
              .arg(hashRows);
@@ -229,6 +229,7 @@ QString ReportGenerator::html(const AcquisitionSettings &s, const AcquisitionRes
     h += section(QStringLiteral("Acquisition system"),
                  row(QStringLiteral("Software"), esc(QStringLiteral("%1 %2").arg(QStringLiteral(DFIR_APP_NAME), QStringLiteral(DFIR_VERSION_STRING))))
                      + row(QStringLiteral("libewf"), esc(tool.value(QStringLiteral("libewf")).toString()))
+                     + row(QStringLiteral("BLAKE3 library"), esc(tool.value(QStringLiteral("blake3")).toString()))
                      + row(QStringLiteral("Qt"), esc(tool.value(QStringLiteral("qt")).toString()))
                      + row(QStringLiteral("Operating system"), esc(tool.value(QStringLiteral("os")).toString()))
                      + row(QStringLiteral("Host name"), esc(tool.value(QStringLiteral("host")).toString()))

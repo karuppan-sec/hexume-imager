@@ -9,6 +9,7 @@
 #include "gui/ThemeSwitch.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QPixmap>
 #include <QScrollArea>
@@ -101,7 +102,9 @@ int main(int argc, char *argv[])
     r.finished = QDateTime::currentDateTimeUtc().addSecs(-620);
     r.bytesAcquired = src.sizeBytes;
     r.acquisitionHashes = {QStringLiteral("73065d923d1238ab548fb7be0f756eca"), QStringLiteral("dec039b85899a4391e9b1d748027c15552a31271"),
-                           QStringLiteral("72f8afc0f89dec9719b9f33987d263e0ae2011df25b53ea84ffde0ff4a06e8a1")};
+                           QStringLiteral("72f8afc0f89dec9719b9f33987d263e0ae2011df25b53ea84ffde0ff4a06e8a1"),
+                           QStringLiteral("af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262")};
+    c.settings.hashes.blake3 = true;
     r.verifyHashes = r.acquisitionHashes;
     r.outputFiles = {{QStringLiteral("E:\\Cases\\2026-CYB-0142\\EV-001_Samsung870.E01"), 2147483648ull},
                      {QStringLiteral("E:\\Cases\\2026-CYB-0142\\EV-001_Samsung870.E02"), 1873741824ull}};
@@ -126,6 +129,28 @@ int main(int argc, char *argv[])
     for (int i = 0; i < 6; ++i) {
         w.showPage(i);
         shot(QString::fromLatin1(names[i]));
+    }
+
+    // Hash choice on the Destination page: BLAKE3 alone in an E01, then nothing chosen
+    w.showPage(1);
+    if (auto *page = w.findChild<DestinationPage *>()) {
+        auto tick = [&](const QString &name, bool on) {
+            for (auto *b : page->findChildren<QCheckBox *>())
+                if (b->text() == name)
+                    b->setChecked(on);
+        };
+        for (const char *n : {"MD5", "SHA-1", "SHA-256"})
+            tick(QString::fromLatin1(n), false);
+        tick(QStringLiteral("BLAKE3"), true);
+        shot(QStringLiteral("H1-destination-blake3-only"));
+        tick(QStringLiteral("BLAKE3"), false);
+        shot(QStringLiteral("H2-destination-no-hash"));
+        for (const char *n : {"MD5", "SHA-1", "SHA-256"})
+            tick(QString::fromLatin1(n), true);
+        const QSize size = w.size();
+        w.resize(w.minimumSize());
+        shot(QStringLiteral("H3-destination-small"));
+        w.resize(size);
     }
 
     // Targeted logical imaging

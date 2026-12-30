@@ -22,7 +22,7 @@ class ImageVerifier {
 public:
     using Progress = std::function<void(quint64 done, quint64 total)>;
 
-    static VerifyOutcome verify(const QString &firstSegment, ImageFormat format, bool sha256,
+    static VerifyOutcome verify(const QString &firstSegment, ImageFormat format, const HashAlgorithms &hashes,
                                 const std::atomic_bool &cancel, const Progress &progress);
 };
 

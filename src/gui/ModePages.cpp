@@ -130,7 +130,7 @@ StartPage::StartPage(WizardContext *ctx, QWidget *parent) : WizardPage(ctx, pare
                           tr("E01 or raw · hashes · verification · sector map"));
     auto *logical = modeCard(QStringLiteral(""), QStringLiteral("▤"), tr("Targeted logical image"),
                              tr("Only the files and folders you choose, with their original paths and timestamps."),
-                             tr("ZIP container · per-file MD5 / SHA-1 / SHA-256 manifest"));
+                             tr("ZIP container · manifest with per-file hashes"));
     auto *artifacts = modeCard(QStringLiteral(""), QStringLiteral("◆"), tr("Windows artifacts"),
                                tr("Registry, event logs, $MFT, Prefetch, Amcache, SRUM, LNK, browsers ... ready for Hexume."),
                                tr("ZIP container · locked files read via raw NTFS"));

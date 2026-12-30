@@ -8,7 +8,6 @@
 #include "ReportGenerator.h"
 #include "Version.h"
 
-#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -338,6 +337,7 @@ void CollectionEngine::run()
     m_log.write(QStringLiteral("%1 %2 - %3").arg(QStringLiteral(DFIR_APP_NAME), QStringLiteral(DFIR_VERSION_STRING), modeName(s.mode)));
     m_log.write(QStringLiteral("Case %1 / Evidence %2 / Investigator %3")
                     .arg(s.caseInfo.caseNumber, s.caseInfo.evidenceNumber, s.caseInfo.examiner));
+    m_log.write(QStringLiteral("Hashes: %1").arg(s.hashes.names()));
 
     const bool ok = collect(res);
     res.finished = QDateTime::currentDateTimeUtc();
@@ -359,6 +359,10 @@ void CollectionEngine::run()
 bool CollectionEngine::collect(AcquisitionResult &res)
 {
     const AcquisitionSettings &s = m_settings;
+    if (!s.hashes.any()) {
+        res.errorMessage = QStringLiteral("No hash algorithm was chosen");
+        return false;
+    }
 #ifdef Q_OS_WIN
     m_rawAllowed = s.rawNtfs && NtfsRawVolume::available() && DeviceEnumerator::isElevated();
 #else
@@ -391,7 +395,7 @@ bool CollectionEngine::collect(AcquisitionResult &res)
 
     const QString base = QDir(s.destinationDir).filePath(s.baseName);
     res.containerPath = QDir::toNativeSeparators(base + QStringLiteral(".zip"));
-    ZipWriter zip(true);
+    ZipWriter zip(s.hashes);
     QString err;
     if (!zip.open(res.containerPath, &err)) {
         res.errorMessage = err;
@@ -457,9 +461,8 @@ bool CollectionEngine::collect(AcquisitionResult &res)
     }
     res.outputFiles = {{res.containerPath, quint64(QFileInfo(res.containerPath).size())},
                        {res.manifestPath, quint64(manifest.size())}};
-    m_log.write(QStringLiteral("Container %1 (%2 bytes)  MD5 %3  SHA1 %4  SHA256 %5")
-                    .arg(res.containerPath).arg(res.outputFiles[0].sizeBytes)
-                    .arg(m_containerHashes.md5, m_containerHashes.sha1, m_containerHashes.sha256));
+    m_log.write(QStringLiteral("Container %1 (%2 bytes)  ").arg(res.containerPath).arg(res.outputFiles[0].sizeBytes)
+                + m_containerHashes.logText());
     m_log.write(QStringLiteral("%1 collected (%2 via raw NTFS), %3 skipped").arg(res.filesCollected).arg(res.filesRaw).arg(res.filesFailed));
     res.success = true;
     return true;
@@ -513,7 +516,7 @@ bool CollectionEngine::collectOne(const CollectItem &item, ZipWriter &zip, Manif
         m_fatal = err;
         return false;
     }
-    MultiHasher hasher(true);
+    MultiHasher hasher(m_settings.hashes);
     std::vector<char> buf(4 * 1024 * 1024);
     quint64 written = 0, sparseSkipped = 0;
     bool started = item.stream != QLatin1String("$J");
@@ -568,14 +571,15 @@ bool CollectionEngine::collectOne(const CollectItem &item, ZipWriter &zip, Manif
 QByteArray CollectionEngine::manifestCsv() const
 {
     QString out = QStringLiteral("status,method,source_path,archive_path,size,md5,sha1,sha256,crc32,created_utc,"
-                                 "modified_utc,accessed_utc,mft_changed_utc,attributes,note\r\n");
+                                 "modified_utc,accessed_utc,mft_changed_utc,attributes,note,blake3\r\n");
     for (const ManifestRow &r : m_rows) {
         const QStringList cells = {
             r.status, r.method, r.source, r.archiveName, r.status == QLatin1String("failed") ? QString() : QString::number(r.size),
             r.hashes.md5, r.hashes.sha1, r.hashes.sha256,
             r.status == QLatin1String("failed") ? QString() : QStringLiteral("%1").arg(r.crc, 8, 16, QLatin1Char('0')),
             isoFt(r.times.created), isoFt(r.times.modified), isoFt(r.times.accessed), isoFt(r.times.changed),
-            r.attributes ? QStringLiteral("0x%1").arg(r.attributes, 0, 16) : QString(), r.note};
+            r.attributes ? QStringLiteral("0x%1").arg(r.attributes, 0, 16) : QString(), r.note,
+            r.hashes.blake3};       // last, so the columns of earlier versions keep their positions
         QStringList esc;
         for (const QString &c : cells)
             esc << csv(c);
@@ -605,6 +609,7 @@ void CollectionEngine::verify(AcquisitionResult &res)
         problems << err;
     } else {
         int checked = 0;
+        const HashAlgorithms fileHash = m_settings.hashes.strongest();   // plus the CRC-32
         for (const ZipReader::Entry &e : reader.entries()) {
             if (m_cancel)
                 break;
@@ -616,10 +621,10 @@ void CollectionEngine::verify(AcquisitionResult &res)
                 continue;
             }
             quint32 crc = 0;
-            QCryptographicHash sha(QCryptographicHash::Sha256);
+            MultiHasher fileHasher(fileHash);
             if (!reader.read(e, [&](const char *d, qint64 n) {
                     crc = crc32Update(crc, d, n);
-                    sha.addData(QByteArrayView(d, n));
+                    fileHasher.addData(d, n);
                     done += quint64(n);
                     emitProgress(done, containerSize * 2);
                 }, &err)) {
@@ -627,18 +632,18 @@ void CollectionEngine::verify(AcquisitionResult &res)
                 continue;
             }
             if (crc != row->crc || e.crc != row->crc || e.size != row->size
-                || QString::fromLatin1(sha.result().toHex()) != row->hashes.sha256)
+                || !fileHasher.result().differingFrom(row->hashes).isEmpty())
                 problems << QStringLiteral("%1 does not match the manifest").arg(e.name);
             ++checked;
         }
         for (auto it = byName.cbegin(); it != byName.cend(); ++it)
             problems << QStringLiteral("%1 missing from the container").arg(it.key());
-        m_log.write(QStringLiteral("Verified %1 file(s) against their CRC-32 and SHA-256").arg(checked));
+        m_log.write(QStringLiteral("Verified %1 file(s) against their CRC-32 and %2").arg(checked).arg(fileHash.names()));
     }
 
     // Whole container: re-read and re-hash.
     QFile f(res.containerPath);
-    MultiHasher hasher(true);
+    MultiHasher hasher(m_settings.hashes);
     if (f.open(QIODevice::ReadOnly)) {
         std::vector<char> buf(4 * 1024 * 1024);
         qint64 n;
@@ -648,8 +653,7 @@ void CollectionEngine::verify(AcquisitionResult &res)
             emitProgress(done, containerSize * 2);
         }
         res.verifyHashes = hasher.result();
-        if (res.verifyHashes.md5 != m_containerHashes.md5 || res.verifyHashes.sha1 != m_containerHashes.sha1
-            || res.verifyHashes.sha256 != m_containerHashes.sha256)
+        if (!m_containerHashes.differingFrom(res.verifyHashes).isEmpty())
             problems << QStringLiteral("container hash mismatch");
     } else {
         problems << QStringLiteral("cannot re-open container: %1").arg(f.errorString());

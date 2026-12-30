@@ -106,6 +106,7 @@ void AcquisitionEngine::run()
     m_log.write(QStringLiteral("Destination: %1  format=%2  compression=%3  segment=%4")
                     .arg(QDir::toNativeSeparators(base), imageFormatName(s.format), compressionName(s.compression),
                          formatMiB(s.segmentSizeBytes)));
+    m_log.write(QStringLiteral("Hashes: %1").arg(s.hashes.names()));
 
     const bool ok = acquire(res);
     res.finished = QDateTime::currentDateTimeUtc();
@@ -123,7 +124,7 @@ void AcquisitionEngine::run()
     else if (!res.success)
         m_log.write(QStringLiteral("Acquisition FAILED: ") + res.errorMessage);
     else
-        m_log.write(QStringLiteral("Acquisition complete. MD5 %1  SHA1 %2").arg(res.acquisitionHashes.md5, res.acquisitionHashes.sha1));
+        m_log.write(QStringLiteral("Acquisition complete. ") + res.acquisitionHashes.logText());
     setPhase(Done, tr("Done"));
     m_log.close();
     emit finished(res);
@@ -133,6 +134,10 @@ bool AcquisitionEngine::acquire(AcquisitionResult &res)
 {
     const AcquisitionSettings &s = m_settings;
     QString err;
+    if (!s.hashes.any()) {
+        res.errorMessage = QStringLiteral("No hash algorithm was chosen");
+        return false;
+    }
 
     SourceDevice src;
     if (!src.open(s.source.path, s.source.isImageFile, s.setKernelReadOnly, &err)) {
@@ -285,7 +290,7 @@ bool AcquisitionEngine::acquire(AcquisitionResult &res)
         cv.notify_all();
     });
 
-    MultiHasher hasher(s.sha256);
+    MultiHasher hasher(s.hashes);
     quint64 written = 0;
     QString writeError;
     resetSpeed();
@@ -361,10 +366,7 @@ bool AcquisitionEngine::acquire(AcquisitionResult &res)
         m_log.write(QStringLiteral("WARNING: ") + w);
     }
     res.outputFiles = ImageWriter::listSegments(writer->firstSegmentPath(), s.format);
-    m_log.write(QStringLiteral("Acquisition hashes  MD5 %1  SHA1 %2%3")
-                    .arg(res.acquisitionHashes.md5, res.acquisitionHashes.sha1,
-                         res.acquisitionHashes.sha256.isEmpty() ? QString()
-                                                                : QStringLiteral("  SHA256 ") + res.acquisitionHashes.sha256));
+    m_log.write(QStringLiteral("Acquisition hashes  ") + res.acquisitionHashes.logText());
     for (const auto &f : res.outputFiles)
         m_log.write(QStringLiteral("Wrote %1 (%2 bytes)").arg(f.path).arg(f.sizeBytes));
     res.success = true;
@@ -377,7 +379,7 @@ void AcquisitionEngine::verify(AcquisitionResult &res, const QString &firstSegme
     res.verifyPerformed = true;
     res.verifyStarted = QDateTime::currentDateTimeUtc();
     resetSpeed();
-    const VerifyOutcome v = ImageVerifier::verify(firstSegment, m_settings.format, m_settings.sha256, m_cancel,
+    const VerifyOutcome v = ImageVerifier::verify(firstSegment, m_settings.format, m_settings.hashes, m_cancel,
                                                   [this](quint64 d, quint64 t) {
                                                       if (auto m = sectorMap())
                                                           m->setVerifiedBytes(d);
@@ -396,15 +398,11 @@ void AcquisitionEngine::verify(AcquisitionResult &res, const QString &firstSegme
         const HashSet &a = res.acquisitionHashes;
         if (v.mediaSize != res.bytesAcquired)
             problems << QStringLiteral("image size %1 != acquired %2").arg(v.mediaSize).arg(res.bytesAcquired);
-        if (v.hashes.md5 != a.md5)
-            problems << QStringLiteral("MD5 mismatch");
-        if (v.hashes.sha1 != a.sha1)
-            problems << QStringLiteral("SHA-1 mismatch");
-        if (!a.sha256.isEmpty() && v.hashes.sha256 != a.sha256)
-            problems << QStringLiteral("SHA-256 mismatch");
-        if (!v.storedMd5.isEmpty() && v.storedMd5 != a.md5)
+        for (const QString &label : a.differingFrom(v.hashes))
+            problems << QStringLiteral("%1 mismatch").arg(label);
+        if (!a.md5.isEmpty() && !v.storedMd5.isEmpty() && v.storedMd5 != a.md5)
             problems << QStringLiteral("MD5 stored in image differs");
-        if (!v.storedSha1.isEmpty() && v.storedSha1 != a.sha1)
+        if (!a.sha1.isEmpty() && !v.storedSha1.isEmpty() && v.storedSha1 != a.sha1)
             problems << QStringLiteral("SHA-1 stored in image differs");
         if (v.checksumErrors)
             problems << QStringLiteral("%1 chunk checksum error(s)").arg(v.checksumErrors);
@@ -414,9 +412,7 @@ void AcquisitionEngine::verify(AcquisitionResult &res, const QString &firstSegme
                                          : QStringLiteral("Verification FAILED: ") + problems.join(QStringLiteral("; "));
     m_log.write(res.verifyMessage);
     if (v.ok)
-        m_log.write(QStringLiteral("Verification hashes MD5 %1  SHA1 %2%3")
-                        .arg(v.hashes.md5, v.hashes.sha1,
-                             v.hashes.sha256.isEmpty() ? QString() : QStringLiteral("  SHA256 ") + v.hashes.sha256));
+        m_log.write(QStringLiteral("Verification hashes ") + v.hashes.logText());
 }
 
 void AcquisitionEngine::writeRecords(AcquisitionResult &res)

@@ -75,7 +75,7 @@ quint64 dateTimeToFiletime(const QDateTime &dt)
 }
 
 // ===========================================================================
-ZipWriter::ZipWriter(bool sha256) : m_hasher(std::make_unique<MultiHasher>(sha256)) {}
+ZipWriter::ZipWriter(const HashAlgorithms &hashes) : m_hasher(std::make_unique<MultiHasher>(hashes)) {}
 
 ZipWriter::~ZipWriter() { abort(); }
 

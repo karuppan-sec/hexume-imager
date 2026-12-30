@@ -13,7 +13,7 @@ P=mingw-w64-ucrt-x86_64
 if [ "${SKIP_DEPS:-0}" != "1" ]; then
   pacman -S --needed --noconfirm \
     ${P}-toolchain ${P}-cmake ${P}-ninja ${P}-pkgconf \
-    ${P}-qt6-base ${P}-qt6-tools ${P}-zlib \
+    ${P}-qt6-base ${P}-qt6-tools ${P}-zlib ${P}-libblake3 \
     autoconf automake libtool make tar curl
 fi
 

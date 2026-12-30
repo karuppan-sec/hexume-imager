@@ -61,6 +61,25 @@ if(DFIR_WITH_LIBFSNTFS)
 endif()
 
 # --------------------------------------------------------------------------
+# BLAKE3 (official C library; Qt's QCryptographicHash does not have it)
+# --------------------------------------------------------------------------
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(BLAKE3 IMPORTED_TARGET libblake3)
+endif()
+if(BLAKE3_FOUND)
+    set(BLAKE3_TARGET PkgConfig::BLAKE3)
+else()
+    find_package(blake3 CONFIG QUIET)       # MSVC / vcpkg
+    if(NOT TARGET BLAKE3::blake3)
+        message(FATAL_ERROR "libblake3 not found. Install it (MSYS2: mingw-w64-ucrt-x86_64-libblake3, "
+                            "Debian/Ubuntu: libblake3-dev) or run scripts/build-blake3.sh.")
+    endif()
+    set(BLAKE3_TARGET BLAKE3::blake3)
+endif()
+message(STATUS "BLAKE3: ${BLAKE3_TARGET} ${BLAKE3_VERSION}")
+
+# --------------------------------------------------------------------------
 configure_file(src/core/Version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h @ONLY)
 
 set(CORE_SOURCES
@@ -95,6 +114,7 @@ function(dfir_add_core name)
     add_library(${name} STATIC ${CORE_SOURCES})
     target_include_directories(${name} PUBLIC src src/core ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_link_libraries(${name} PUBLIC Qt6::Core Qt6::Gui Qt6::Concurrent)
+    target_link_libraries(${name} PRIVATE ${BLAKE3_TARGET})
     if(DFIR_WITH_LIBEWF)
         target_compile_definitions(${name} PUBLIC DFIR_HAVE_LIBEWF)
         target_link_libraries(${name} PUBLIC ${LIBEWF_TARGET})
@@ -145,6 +165,10 @@ if(DFIR_BUILD_TESTS)
     target_compile_definitions(dfir_imager_core_fi PUBLIC DFIR_FAULT_INJECTION)
     add_executable(engine_test tests/engine_test.cpp)
     target_link_libraries(engine_test PRIVATE dfir_imager_core_fi)
+    enable_testing()
+    add_executable(hash_test tests/hash_test.cpp)
+    target_link_libraries(hash_test PRIVATE dfir_imager_core_fi)
+    add_test(NAME hash_test COMMAND hash_test)
     add_executable(collection_test tests/collection_test.cpp)
     target_link_libraries(collection_test PRIVATE dfir_imager_core_fi)
     qt_add_executable(gui_snapshot tests/gui_snapshot.cpp ${GUI_SOURCES})

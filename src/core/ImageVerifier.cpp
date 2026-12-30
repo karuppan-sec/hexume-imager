@@ -22,7 +22,7 @@ namespace {
 
 constexpr size_t kVerifyBlock = 4u * 1024 * 1024;
 
-VerifyOutcome verifyRaw(const QString &firstSegment, ImageFormat format, bool sha256,
+VerifyOutcome verifyRaw(const QString &firstSegment, ImageFormat format, const HashAlgorithms &hashes,
                         const std::atomic_bool &cancel, const ImageVerifier::Progress &progress)
 {
     VerifyOutcome out;
@@ -36,7 +36,7 @@ VerifyOutcome verifyRaw(const QString &firstSegment, ImageFormat format, bool sh
         total += s.sizeBytes;
     out.mediaSize = total;
 
-    MultiHasher hasher(sha256);
+    MultiHasher hasher(hashes);
     std::vector<char> buf(kVerifyBlock);
     quint64 done = 0;
     for (const auto &seg : segments) {
@@ -69,7 +69,7 @@ VerifyOutcome verifyRaw(const QString &firstSegment, ImageFormat format, bool sh
 }
 
 #ifdef DFIR_HAVE_LIBEWF
-VerifyOutcome verifyEwf(const QString &firstSegment, bool sha256, const std::atomic_bool &cancel,
+VerifyOutcome verifyEwf(const QString &firstSegment, const HashAlgorithms &hashes, const std::atomic_bool &cancel,
                         const ImageVerifier::Progress &progress)
 {
     VerifyOutcome out;
@@ -134,7 +134,7 @@ VerifyOutcome verifyEwf(const QString &firstSegment, bool sha256, const std::ato
     if (libewf_handle_get_sha1_hash(handle, sha1, sizeof(sha1), nullptr) == 1)
         out.storedSha1 = QString::fromLatin1(QByteArray(reinterpret_cast<char *>(sha1), 20).toHex());
 
-    MultiHasher hasher(sha256);
+    MultiHasher hasher(hashes);
     std::vector<char> buf(kVerifyBlock);
     quint64 done = 0;
     while (done < mediaSize) {
@@ -169,13 +169,13 @@ VerifyOutcome verifyEwf(const QString &firstSegment, bool sha256, const std::ato
 
 } // namespace
 
-VerifyOutcome ImageVerifier::verify(const QString &firstSegment, ImageFormat format, bool sha256,
+VerifyOutcome ImageVerifier::verify(const QString &firstSegment, ImageFormat format, const HashAlgorithms &hashes,
                                     const std::atomic_bool &cancel, const Progress &progress)
 {
     if (!isEwfFormat(format))
-        return verifyRaw(firstSegment, format, sha256, cancel, progress);
+        return verifyRaw(firstSegment, format, hashes, cancel, progress);
 #ifdef DFIR_HAVE_LIBEWF
-    return verifyEwf(firstSegment, sha256, cancel, progress);
+    return verifyEwf(firstSegment, hashes, cancel, progress);
 #else
     VerifyOutcome out;
     out.error = QStringLiteral("Built without libewf - cannot verify E01 images");

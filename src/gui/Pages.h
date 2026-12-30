@@ -164,9 +164,11 @@ private slots:
     void browse();
     void updateInfo();
     void formatChanged();
+    void updateHashNote();
 
 private:
     ImageFormat currentFormat() const;
+    HashAlgorithms chosenHashes() const;
     bool collection() const { return isCollectionMode(m_ctx->settings.mode); }
     quint64 neededBytes() const;
     QString sourceConflict(const QString &dir) const;
@@ -177,7 +179,11 @@ private:
     QComboBox *m_format;
     QComboBox *m_compression;
     QSpinBox *m_segment;
+    QCheckBox *m_md5;
+    QCheckBox *m_sha1;
     QCheckBox *m_sha256;
+    QCheckBox *m_blake3;
+    QLabel *m_hashNote;
     QCheckBox *m_verify;
     QWidget *m_retriesRow;
     QSpinBox *m_retries;

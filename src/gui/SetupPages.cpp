@@ -298,30 +298,43 @@ DestinationPage::DestinationPage(WizardContext *ctx, QWidget *parent) : WizardPa
     auto *cont = new QGroupBox(tr("Container"));
     auto *cl = new QVBoxLayout(cont);
     m_containerNote = new QLabel(tr("<b>ZIP64 container</b>, uncompressed, with each file's original path and NTFS "
-                                    "timestamps. A manifest with the MD5, SHA-1 and SHA-256 of every file is stored "
+                                    "timestamps. A manifest with the chosen hashes of every file is stored "
                                     "inside the container and next to it."));
     m_containerNote->setWordWrap(true);
     m_containerNote->setTextFormat(Qt::RichText);
     cl->addWidget(m_containerNote);
     lay->addWidget(cont);
 
+    auto *hashBox = new QGroupBox(tr("Hashes"));
+    auto *hv = new QVBoxLayout(hashBox);
+    auto *question = new QLabel(tr("Which hashes should be computed? Choose one or more; all are computed in a single pass."));
+    question->setWordWrap(true);
+    hv->addWidget(question);
+    auto *hashRow = new QHBoxLayout;
+    hashRow->setSpacing(22);
+    const HashAlgorithms preset;                       // the defaults are preselected
+    auto hashChoice = [&](const QString &name, bool on, const QString &tip) {
+        auto *b = new QCheckBox(name);
+        b->setChecked(on);
+        b->setToolTip(tip);
+        hashRow->addWidget(b);
+        connect(b, &QCheckBox::toggled, this, &DestinationPage::updateHashNote);
+        return b;
+    };
+    m_md5 = hashChoice(QStringLiteral("MD5"), preset.md5, tr("Stored inside an E01; read by every forensic tool. Not collision resistant on its own."));
+    m_sha1 = hashChoice(QStringLiteral("SHA-1"), preset.sha1, tr("Stored inside an E01. Not collision resistant on its own."));
+    m_sha256 = hashChoice(QStringLiteral("SHA-256"), preset.sha256, tr("The usual choice for reports."));
+    m_blake3 = hashChoice(QStringLiteral("BLAKE3"), preset.blake3, tr("Modern and very fast, 256 bits. Fewer tools support it."));
+    hashRow->addStretch();
+    hv->addLayout(hashRow);
+    m_hashNote = new QLabel;
+    m_hashNote->setObjectName(QStringLiteral("hint"));
+    m_hashNote->setWordWrap(true);
+    hv->addWidget(m_hashNote);
+    lay->addWidget(hashBox);
+
     auto *integ = new QGroupBox(tr("Integrity"));
     auto *iv = new QVBoxLayout(integ);
-    auto *hashRow = new QHBoxLayout;
-    auto *md5 = new QCheckBox(QStringLiteral("MD5"));
-    auto *sha1 = new QCheckBox(QStringLiteral("SHA-1"));
-    md5->setChecked(true);
-    sha1->setChecked(true);
-    md5->setEnabled(false);
-    sha1->setEnabled(false);
-    m_sha256 = new QCheckBox(QStringLiteral("SHA-256"));
-    m_sha256->setChecked(true);
-    hashRow->addWidget(new QLabel(tr("Hashes:")));
-    hashRow->addWidget(md5);
-    hashRow->addWidget(sha1);
-    hashRow->addWidget(m_sha256);
-    hashRow->addStretch();
-    iv->addLayout(hashRow);
     m_verify = new QCheckBox(tr("Verify image after acquisition (re-read and compare hashes)"));
     m_verify->setChecked(true);
     iv->addWidget(m_verify);
@@ -358,6 +371,40 @@ DestinationPage::DestinationPage(WizardContext *ctx, QWidget *parent) : WizardPa
 }
 
 ImageFormat DestinationPage::currentFormat() const { return ImageFormat(m_format->currentData().toInt()); }
+
+HashAlgorithms DestinationPage::chosenHashes() const
+{
+    HashAlgorithms h;
+    h.md5 = m_md5->isChecked();
+    h.sha1 = m_sha1->isChecked();
+    h.sha256 = m_sha256->isChecked();
+    h.blake3 = m_blake3->isChecked();
+    return h;
+}
+
+// Says where the chosen hashes end up: an E01 has room for MD5 and SHA-1 only.
+void DestinationPage::updateHashNote()
+{
+    const HashAlgorithms h = chosenHashes();
+    const bool ewf = !collection() && isEwfFormat(currentFormat());
+    QString note;
+    bool warn = false;
+    if (!h.any()) {
+        note = tr("Choose at least one hash.");
+        warn = true;
+    } else if (ewf && !h.md5 && !h.sha1) {
+        note = tr("An E01 can only store MD5 and SHA-1, so this image will carry no hash of its own. %1 will be in the case "
+                  "record, log and report only: keep them with the image.").arg(h.names());
+        warn = true;
+    } else {
+        note = collection() ? tr("Recorded for the container in the case record, log and report, and for every file in the manifest.")
+                            : tr("Recorded in the case record, log and report.");
+        if (ewf)
+            note += tr(" MD5 and SHA-1, if chosen, are also stored inside the E01.");
+    }
+    m_hashNote->setText(warn ? QStringLiteral("<span style=\"color:%1\">%2</span>").arg(themeColor(QStringLiteral("danger")).name(), note)
+                             : note);
+}
 
 QString DestinationPage::subtitle() const
 {
@@ -403,6 +450,7 @@ void DestinationPage::enterPage()
     if (m_base->text().isEmpty() || mode != m_lastMode)
         m_base->setText(QStringLiteral("%1_%2").arg(prefix, QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmm"))));
     m_lastMode = mode;
+    updateHashNote();
     updateInfo();
 }
 
@@ -420,6 +468,7 @@ void DestinationPage::formatChanged()
     const ImageFormat f = currentFormat();
     m_compression->setEnabled(isEwfFormat(f));
     m_segment->setEnabled(f != ImageFormat::RawSingle);
+    updateHashNote();
     updateInfo();
 }
 
@@ -485,6 +534,10 @@ bool DestinationPage::commitPage()
         QMessageBox::information(this, title(), tr("Choose a destination folder and an image name."));
         return false;
     }
+    if (!chosenHashes().any()) {
+        QMessageBox::information(this, title(), tr("Choose at least one hash. Without one, the evidence cannot be verified later."));
+        return false;
+    }
     if (base != m_base->text().trimmed())
         m_base->setText(base);
     if (!sourceConflict(dir).isEmpty()) {
@@ -519,7 +572,7 @@ bool DestinationPage::commitPage()
     s.format = currentFormat();
     s.compression = Compression(m_compression->currentData().toInt());
     s.segmentSizeBytes = quint64(m_segment->value()) * 1024ull * 1024ull;
-    s.sha256 = m_sha256->isChecked();
+    s.hashes = chosenHashes();
     s.verify = m_verify->isChecked();
     s.readRetries = m_retries->value();
 #ifdef Q_OS_WIN
@@ -702,7 +755,7 @@ void ReviewPage::enterPage()
         if (s.format != ImageFormat::RawSingle)
             h += row(tr("Segment size"), formatMiB(s.segmentSizeBytes));
     }
-    h += row(tr("Hashes"), s.sha256 ? QStringLiteral("MD5, SHA-1, SHA-256") : QStringLiteral("MD5, SHA-1"));
+    h += row(tr("Hashes"), s.hashes.names());
     h += row(tr("Verify"), s.verify ? tr("Yes") : tr("No"));
     h += head(tr("CASE"));
     h += row(tr("Case number"), c.caseNumber);

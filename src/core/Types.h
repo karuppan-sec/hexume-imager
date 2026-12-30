@@ -64,6 +64,18 @@ enum class AcquisitionMode {
     Artifacts       // Windows forensic artifacts (KAPE-style triage) -> ZIP container + manifest
 };
 
+// Hashes computed over the acquired data, all in one pass. The default is what is preselected in the wizard.
+struct HashAlgorithms {
+    bool md5 = true;
+    bool sha1 = true;
+    bool sha256 = true;
+    bool blake3 = false;
+
+    bool any() const { return md5 || sha1 || sha256 || blake3; }
+    QString names() const;                    // "MD5, SHA-1, SHA-256"
+    HashAlgorithms strongest() const;         // only the strongest of the chosen ones
+};
+
 struct AcquisitionSettings {
     AcquisitionMode mode = AcquisitionMode::PhysicalDisk;
     DeviceInfo source;
@@ -78,7 +90,7 @@ struct AcquisitionSettings {
     ImageFormat format = ImageFormat::EwfEncase6;
     Compression compression = Compression::Fast;
     quint64 segmentSizeBytes = 2ull * 1024 * 1024 * 1024; // 2 GiB
-    bool sha256 = true;                       // MD5 + SHA-1 are always computed
+    HashAlgorithms hashes;                    // an E01 itself can only store MD5 and SHA-1
     bool verify = true;                       // re-read the image and compare hashes
     int readRetries = 2;                      // per-sector retries on read error
     quint32 blockSize = 4u * 1024 * 1024;     // read block (multiple of 4096)
@@ -91,11 +103,24 @@ struct ReadErrorRange {
     quint64 sectorCount = 0;
 };
 
+// Hex digests; empty = not computed.
 struct HashSet {
     QString md5;
     QString sha1;
     QString sha256;
-    bool isEmpty() const { return md5.isEmpty() && sha1.isEmpty() && sha256.isEmpty(); }
+    QString blake3 = {};
+
+    struct Entry {
+        QString key;     // "sha256" (case record, manifest)
+        QString label;   // "SHA-256" (GUI, report)
+        QString value;
+    };
+    QVector<Entry> entries() const;           // the computed hashes, in a fixed order
+    QString value(const QString &key) const;
+    bool isEmpty() const { return entries().isEmpty(); }
+    QString logText() const;                  // "MD5 ...  SHA1 ...  SHA256 ...  BLAKE3 ..."
+    // Labels of the hashes in this set that `other` lacks or has with another value.
+    QStringList differingFrom(const HashSet &other) const;
 };
 
 struct OutputFile {
