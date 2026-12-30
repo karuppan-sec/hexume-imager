@@ -184,6 +184,10 @@ Not yet tested: a physically failing disk (only simulated faults so far), cancel
 - Skip-ahead for large bad areas (ddrescue-style)
 - Signed installers (MSI / AppImage)
 
+## Who made this
+
+Made by [karuppan-sec](https://github.com/karuppan-sec) together with [Claude](https://claude.com), Anthropic's AI.
+
 ## License and warranty
 
 Copyright (C) 2026 karuppan-sec. Hexume Imager is free software under the GNU General Public License, version 3
